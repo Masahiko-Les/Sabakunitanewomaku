@@ -28,6 +28,12 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let dpr=1,vw=0,vh=0;
 function resize(){dpr=Math.min(window.devicePixelRatio||1,2);vw=innerWidth;vh=innerHeight;cv.width=dk.width=vw*dpr;cv.height=dk.height=vh*dpr;cv.style.width=vw+'px';cv.style.height=vh+'px'}
 addEventListener('resize',resize);resize();
+// iPhone のアプリ内ブラウザ（Messenger など）では、キーボードを閉じたあとも、ページが上にずれたまま残ることがある。
+// そうなると、ボタンの見えている位置と、タップを受け付ける位置がずれて「押しても反応しない」ので、キーボードが閉じたら元に戻す
+const typing=()=>{const a=document.activeElement;return!!a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)};
+const unshift=()=>{if(!typing()&&(scrollX||scrollY||document.documentElement.scrollTop||document.body.scrollTop)){scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0}};
+addEventListener('focusout',()=>{setTimeout(unshift,60);setTimeout(unshift,400)});
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout(unshift,60));
 // オープニング（初回のみ。INTEGRATION.md）。見たかどうかがわかるまで、地図を黒い幕で覆っておく。?opening=1 で強制表示
 const OPEN_KEY='sabaku.openingSeen',INTEREST_KEY='sabaku.interest';
 const forceOpening=new URLSearchParams(location.search).get('opening')==='1';
