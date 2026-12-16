@@ -260,6 +260,8 @@ export async function resetAll() {
 /* ---------- AI（デモ版：まだ利用者が少ないので、AI が手紙とひと言を書く。本体は api/ の Vercel 関数） ---------- */
 // VITE_USE_AI=true のときだけ使う
 export const AI = enabled && env.VITE_USE_AI === 'true';
+// 動作確認用：開発者ツールのコンソールで、AI がオンかどうかを見分けられるようにする（画面には出ない）
+console.info(`[AI] ${AI ? 'on' : 'off'}`);
 
 async function callApi(path, body) {
   if (!AI || !auth?.currentUser) return null;
