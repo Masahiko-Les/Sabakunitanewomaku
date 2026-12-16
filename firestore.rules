@@ -211,5 +211,13 @@ service cloud.firestore {
         );
       allow read, update, delete: if false;
     }
+
+    // ---------- AI（デモ版） ----------
+    // 運営の種に書いた手紙への、AI のひと言。書くのはサーバー（Admin SDK）だけ。本人は読めて、「すべてのデータを消す」で消せる
+    match /aiReplies/{uid}/items/{sid} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if false;
+    }
+    // aiJobs（同じ種に 2 回書かない印）・aiUsage / aiDaily（1 日の上限）はサーバーだけが使う（ここに書かないので、だれも読み書きできない）
   }
 }

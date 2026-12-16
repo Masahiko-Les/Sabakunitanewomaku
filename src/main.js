@@ -1,12 +1,14 @@
 import './style.css';
 import { enabled as FB, initUser, saveUser, loadMyWorld, plantSeed, findDeliverable, receiveSeed,
-  getUid, watchLetters, watchMyLetter, writeLetter, thankLetter, resetAll, reportSeed, reportLetter, pullSeed } from './firebase.js';
+  getUid, watchLetters, watchMyLetter, writeLetter, thankLetter, resetAll, reportSeed, reportLetter, pullSeed,
+  AI, requestAiLetters, requestAiReply, watchAiReply } from './firebase.js';
 import { startOpening, grandmaLines, arrivalLines } from './opening/opening.js';
 import { PLANT_TALK, PLANT_BUTTONS, PLANT_PLACEHOLDERS } from './talk/plant.js';
 import { WateringAnimation, chooseStandTile } from './watering/watering-animation.js';
 import { drawGirlWithCan } from './watering/girl-with-can.js';
 import { SPROUT_ZOOM, drawSproutZoom, makeSproutZoomSeed } from './watering/sprout-zoom.js';
 import { BloomBurst } from './bloom/bloom-burst.js';
+import { SAMPLES, CRISIS } from './shared.js';
 
 // 見本の種 8 つを置くか。公開版では置かない（最初は種も花もない）。VITE_USE_SAMPLES=true で試作版と同じく置く
 const USE_SAMPLES = import.meta.env.VITE_USE_SAMPLES === 'true';
@@ -76,15 +78,6 @@ const SR=220, sand=document.createElement('canvas');sand.width=sand.height=SR;
  g.putImageData(img,0,0)}
 
 /* ---------- samples & decorations ---------- */
-const SAMPLES=[
- [-4,-1,'人と話すとき、言葉が詰まってしまう。\n電話がとくに怖い。','最初のひと言を「あの」で始めると、少し楽になると気づいた。\nうまく話せなかった日も、電話をかけた自分をほめることにしている。',3,false],
- [3,-2,'朝、布団から出られない日が続いている。','起きられた日は、カーテンを開けるだけでいいことにした。\nできない日があっても、明日の自分にまかせている。',1,false],
- [-3,2,'職場で、自分だけ浮いている気がする。','無理に輪に入ろうとするのをやめて、ひとりの昼休みを散歩の時間にした。\n季節の変化に気づけるようになった。',0,true],
- [2,2,'家族の介護で、自分の時間がほとんどない。','週に一度だけ、コンビニの新しいお菓子を買う。\n小さなごほうびを自分に許すことから始めている。',0,false],
- [0,3,'人に頼るのが苦手で、全部ひとりで抱えてしまう。','「手伝って」と言う練習を、小さなことから。\n先週、同僚にコピーを頼めた。',2,false],
- [-1,-4,'眠れない夜に、昔の失敗ばかり思い出す。','思い出したことをノートに書いて閉じるようにしている。\n書くと、少しだけ頭の外に置いておける。',0,false],
- [-4,-3,'自分には何の取り柄もないと思ってしまう。','今日できたことを3つ書く習慣を始めた。\n「水を飲んだ」でもいいことにしている。',0,true],
- [3,0,'人混みにいると、息が苦しくなる。','空いている時間を選んで出かけるようにした。\n逃げ道を用意しておくと、少し安心できる。',1,false]];
 const decor=new Uint8Array(N*N), decoList=[];
 {const r=mulberry(7),skip=new Set(SAMPLES.map(([dx,dy])=>(50+dy)*N+50+dx));
  for(let i=0;i<460;i++){const x=Math.floor(r()*N),y=Math.floor(r()*N),p=r(),s=.8+r()*.5,o=r();
@@ -393,7 +386,6 @@ let toastT;function toast(m){const el=$('#toast');el.textContent=m;el.classList.
 function refreshDot(){$('#dot').style.display=hasNew()?'inline-block':'none'}
 function lineLimit(ta,max,counter){const f=()=>{const ls=ta.value.split('\n');if(ls.length>max)ta.value=ls.slice(0,max).join('\n');if(counter)counter.textContent=`${ta.value.length} / ${ta.maxLength}`};
  ta.addEventListener('input',f);ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&ta.value.split('\n').length>=max)e.preventDefault()});f()}
-const CRISIS=/死にたい|しにたい|消えたい|きえたい|自殺|死のう|殺して|いなくなりたい/;
 function contactsHTML(){const c=(t,n,d)=>`<div class="ct"><b>${t}</b><a class="num" href="tel:${n.replace(/-/g,'')}">${n}</a>${d}</div>`;
  return `<div class="care contacts">${c('命があぶないとき・けがをしているとき','119','救急')}${c('#いのちSOS','0120-061-338','24時間・無料')}${c('よりそいホットライン','0120-279-338','24時間・無料')}${c('いのちの電話','0120-783-556','毎日16〜21時・無料')}${c('こころの健康相談統一ダイヤル','0570-064-556','住んでいる地域の公的な窓口につながります')}${c('18歳までの人 ── チャイルドライン','0120-99-7777','毎日16〜21時・無料')}
  <a class="lk" href="https://www.mhlw.go.jp/mamorouyokokoro/" target="_blank" rel="noopener">まもろうよ こころ（電話・LINE・チャットの相談先一覧）</a><p class="note">受付時間は変わることがあります。</p></div>`}
@@ -513,7 +505,7 @@ function sow(pi,draft){if(seedOn(pi.tx,pi.ty)){closeSheet();return}
  const sd={x:pi.tx,y:pi.ty,h,f,flower:Math.floor(Math.random()*5),hidden:crisis};
  const fx=performance.now();
  const pr=plantSeed(sd),ns={id:pr.id||uid(),...sd,mine:true,t:Date.now(),letters:[],plantedAt:fx+SEED_FALL};S.seeds.push(ns);save();
- if(pr.id)pr.done.then(()=>watchOwn(ns));
+ if(pr.id)pr.done.then(()=>{watchOwn(ns);if(AI&&!crisis)requestAiLetters(pr.id)});
  const sx=(pi.tx+.5)*TILE,from={x:P.x,y:P.y-14};for(const dx of[-TILE*.75,TILE*.75]){if(!solid(sx+dx,P.y+10)){P.x=sx+dx;break}}
  if(crisis){openSheet(`<div class="kicker">種を預かりました</div>${careHTML()}<p class="note">この種は、ほかの人には見えない場所にそっと置いておきます。（公開版では、管理者が確認してから扱いを決める想定です）</p><div class="row"><button class="btn main small" id="x">閉じる</button></div>`,e=>e.querySelector('#x').onclick=closeSheet);return}
  // 種が手もとからマスへ落ち（0.7 秒）、シートが閉じて約 0.9 秒後に、強い風が綿毛を 5 つの世界へ運んでいく
@@ -602,7 +594,7 @@ function openSeed(s){if(s.mine)return openMine(s);if(s.granny)return openGrannyS
   ${s.sample?'':'<p class="note">手紙は、この種を蒔いた人にだけ届きます。ほかの人には見えません。</p>'}
   <div class="row"><button class="btn ghost small" id="x">閉じる</button><button class="btn main small" id="ok" disabled>水をあげる</button></div>`}
  else{body+=`<div class="letter"><div class="from">あなたが届けた手紙</div><div class="txt">${esc(mine.text)}</div></div>
-  <p class="state">${mine.thanked?'ありがとうが返ってきて、花がひとつ咲きました。':'花が咲くのを待ちましょう'}</p><div class="row"><button class="btn soft small" id="x">閉じる</button></div>`}
+  <p class="state">${mine.thanked?'ありがとうが返ってきて、花がひとつ咲きました。':'花が咲くのを待ちましょう'}</p>${mine.thanked&&s.sample&&AI_REPLY[s.id]?`<div class="letter"><div class="from">${AI_FROM.reply}</div><div class="txt">${esc(AI_REPLY[s.id])}</div></div>`:''}<div class="row"><button class="btn soft small" id="x">閉じる</button></div>`}
  const canRep=FB&&!s.sample&&!s.granny;
  if(canRep)body=body.replace(/(<div class="row">[^]*<\/div>)$/,'<div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn ghost small" id="rep" style="padding-left:0">この種を知らせる</button></div>$1');
  markSeen(s);
@@ -618,10 +610,11 @@ function openSeed(s){if(s.mine)return openMine(s);if(s.granny)return openGrannyS
    if(saved===false){delete ok.dataset.busy;ok.disabled=false;return}
    s.letters.push(l);save();
    if(!s.sample&&FB)watchReceived(s);
+   if(s.sample&&AI)requestAiReply(s.id).then(()=>watchReply(s));
    closeSheet();toast('水をあげました');startWatering(s)}})}
 
 function openMine(s){
- const letters=s.letters.map(l=>`<div class="letter"><div class="from">${l.from==='me'?'自分から自分への手紙':'誰かからの手紙'}</div><div class="txt">${esc(l.text)}</div>
+ const letters=s.letters.map(l=>`<div class="letter"><div class="from">${l.from==='me'?'自分から自分への手紙':l.ai?AI_FROM.letter:'誰かからの手紙'}</div><div class="txt">${esc(l.text)}</div>
   <div class="act">${FB&&l.from!=='me'?`<button class="btn ghost small" data-rep="${l.id}" style="margin-right:auto;padding-left:0">この手紙を知らせる</button>`:''}${l.thanked?'ありがとうを返しました':expired(s)?'':`<button class="btn main small" data-thx="${l.id}">ありがとう</button>`}</div></div>`).join('');
  const body=`<div class="kicker seedk">${SEED_ICON}あなたの種</div>${seedCard(s)}
  <p class="state">${s.hidden?'この種は、ほかの人には見えない場所に置いてあります':stageText[stageOf(s)]}</p>
@@ -814,6 +807,7 @@ function applyUser(u){if(!u)return;S.tutorial=u.tutorial||0;S.metGranny=!!u.metG
  if(!USE_SAMPLES&&u.dummies){Object.assign(DUMMIES,u.dummies);const have=new Set(S.seeds.map(s=>s.id));S.seeds.push(...sampleSeeds().filter(s=>!have.has(s.id)))}
  for(const s of S.seeds){if(!s.sample)continue;const l=(u.sampleLetters||{})[s.id];
   if(l)s.letters=[{id:'sample-letter',from:'me',text:l.text,t:l.t,thanked:!!l.thanked}];else s.letters=[]}
+ for(const s of S.seeds)if(s.sample&&s.letters.length)watchReply(s);
  const g=grannySeed();if(g)g.letters=u.grannyLetter?[{id:'granny-letter',from:'me',text:u.grannyLetter,t:Date.now(),thanked:S.tutorial>=2}]:[];
  save();rebuildWorld()}
 // 自分の世界の種は worlds/{uid}/tiles と seeds を正とする。
@@ -917,7 +911,7 @@ function prune(){const gone=S.seeds.filter(s=>expired(s)&&s.loaded&&stageOf(s)!=
 // 自分の種：届いた手紙をずっと見張る（蒔いた人だけが読める）
 function watchOwn(s){if(!FB||watchers.has(s.id))return;
  watchers.set(s.id,watchLetters(s.id,ls=>{const me=getUid();s.loaded=true;
-  s.letters=ls.filter(l=>!MUTED[s.id+'_'+l.id]).sort((a,b)=>a.t-b.t).map(l=>({id:l.id,from:l.writerUid===me?'me':'other',text:l.text,t:l.t,thanked:l.thanked,thankedAt:l.thankedAt}));
+  s.letters=ls.filter(l=>!MUTED[s.id+'_'+l.id]).sort((a,b)=>a.t-b.t).map(l=>({id:l.id,from:l.writerUid===me?'me':'other',text:l.text,t:l.t,thanked:l.thanked,thankedAt:l.thankedAt,ai:l.ai}));
   s.unread=lastEvent(s)>(SEEN[s.id]||0);queueNotice(s);rebuildSoon()}))}
 // 届いた種：自分が書いた手紙に、ありがとうが返ってくるまで見張る（返ったら取り消せないので、そこで終わり）
 function watchReceived(s){if(!FB||watchers.has(s.id))return;
@@ -931,6 +925,14 @@ function watchReceived(s){if(!FB||watchers.has(s.id))return;
   // 閉じているあいだに返ってきたありがとう：次に開いたとき、まだ演出を見ていなければ（3 日以内のもの）
   else if(l.thanked&&first&&!burstShown.has(s.id)&&Date.now()-(l.thankedAt||0)<3*86400000){bloom(s);save();refreshDot()}
   else rebuildSoon()}))}
+/* ---------- AI（デモ版）：まだ利用者が少ないので、AI が手紙とひと言を書く（VITE_USE_AI=true のとき。本体は api/） ---------- */
+// 自分の種：蒔いた直後に、AI が 1〜2 通の手紙を書く（ほかの手紙と同じく、ありがとうを返すと花が咲く）
+// 運営の種：手紙を書くと、AI がひと言を返す。見せるのは、ありがとうが返ってきてから（翌日）
+// ※ 文言は確認待ち
+const AI_FROM={letter:'AIからの手紙',reply:'AIからのひと言'};
+const AI_REPLY={}; // 運営の種の id → AI のひと言
+const replyWatch=new Set();
+function watchReply(s){if(!AI||replyWatch.has(s.id))return;replyWatch.add(s.id);watchAiReply(s.id,t=>{if(t)AI_REPLY[s.id]=t;else delete AI_REPLY[s.id]})}
 function startWatchers(){for(const s of S.seeds){if(s.sample||s.granny)continue;s.mine?watchOwn(s):watchReceived(s)}}
 
 /* ---------- opening: 初回だけ、オープニング → おばあちゃんの到着のことば → 初回講習 ---------- */

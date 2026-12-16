@@ -162,7 +162,7 @@ export const getUid = () => myUid;
 const letterOf = d => {
   const x = d.data({ serverTimestamps: 'estimate' });
   return { id: d.id, writerUid: x.writerUid, text: x.text, t: x.createdAt?.toMillis?.() || Date.now(),
-    thanked: !!x.thanked, thankedAt: x.thankedAt?.toMillis?.() || 0 };
+    thanked: !!x.thanked, thankedAt: x.thankedAt?.toMillis?.() || 0, ai: !!x.ai };
 };
 
 /** 自分の種に届いた手紙を見張る（蒔いた人だけが読める）。cb(letters, isFirst) */
@@ -246,10 +246,39 @@ export async function resetAll() {
       tiles.docs.slice(i, i + 400).forEach(d => b.delete(d.ref));
       await b.commit();
     }
+    // AI のひと言（デモ版）も消す
+    const replies = await getDocs(collection(db, 'aiReplies', myUid, 'items')).catch(() => null);
+    if (replies?.size) { const b = writeBatch(db); replies.docs.forEach(d => b.delete(d.ref)); await b.commit(); }
     await deleteDoc(userRef);
   } finally {
     // 匿名アカウントを消す（消せなければ、ログアウトだけして新しく始める）
     try { await deleteUser(auth.currentUser); } catch (e) { await signOut(auth).catch(() => {}); }
     myUid = null; userRef = null;
   }
+}
+
+/* ---------- AI（デモ版：まだ利用者が少ないので、AI が手紙とひと言を書く。本体は api/ の Vercel 関数） ---------- */
+// VITE_USE_AI=true のときだけ使う
+export const AI = enabled && env.VITE_USE_AI === 'true';
+
+async function callApi(path, body) {
+  if (!AI || !auth?.currentUser) return null;
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+    return r.ok ? await r.json() : null;
+  } catch (e) { console.error('[' + path + ']', e); return null; }
+}
+
+/** 蒔いたばかりの自分の種に、AI が手紙を書く（書き終わると、watchLetters に届く） */
+export const requestAiLetters = seedId => callApi('/api/ai-letters', { seedId });
+
+/** 運営の種（s0〜s7）に書いた手紙へ、AI がひと言を返す（aiReplies/{uid}/items/{sampleId} に書かれる） */
+export const requestAiReply = sampleId => callApi('/api/ai-reply', { sampleId });
+
+/** AI のひと言を見張る。cb(text|null) */
+export function watchAiReply(sampleId, cb) {
+  if (!AI || !myUid) return () => {};
+  return onSnapshot(doc(db, 'aiReplies', myUid, 'items', sampleId), snap => cb(snap.exists() ? snap.data().text || null : null),
+    e => console.error('[watchAiReply]', e));
 }
