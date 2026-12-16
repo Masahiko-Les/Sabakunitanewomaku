@@ -611,6 +611,8 @@ function openSeed(s){if(s.mine)return openMine(s);if(s.granny)return openGrannyS
    s.letters.push(l);save();
    if(!s.sample&&FB)watchReceived(s);
    if(s.sample&&AI)requestAiReply(s.id).then(()=>watchReply(s));
+   // 運営の種：芽が出るのと同時に花が咲かないよう、水やりの演出が終わってから BLOOM_WAIT のあいだは、ありがとうを返さない
+   if(s.sample){thankHold.add(s.id);closeSheet();toast('水をあげました');startWatering(s,()=>setTimeout(()=>{thankHold.delete(s.id);sampleThanks()},BLOOM_WAIT));return}
    closeSheet();toast('水をあげました');startWatering(s)}})}
 
 function openMine(s){
@@ -822,8 +824,9 @@ const U={receivedToday:0,receivedDate:''};
 const dayKey=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 
 /* ---------- samples: 見本の種への手紙は、どこにも届かず、翌日にありがとうが返って花が咲く ---------- */
+const BLOOM_WAIT=10*1000,thankHold=new Set(); // 水やりの演出が終わってから、花が咲くまで（運営の種）
 function sampleThanks(){const t=dayKey(clock());let ch=false;
- for(const s of S.seeds){if(!s.sample)continue;const l=myLetter(s);
+ for(const s of S.seeds){if(!s.sample||thankHold.has(s.id))continue;const l=myLetter(s);
   if(l&&!l.thanked&&dayKey(l.t)<t){l.thanked=true;l.thankedAt=Date.now();s.unread=true;ch=true;bloom(s);
    saveUser({['sampleLetters.'+s.id+'.thanked']:true})}}
  if(ch){save();refreshDot()}}
