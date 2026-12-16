@@ -2,7 +2,7 @@
 // 運営が用意した種（見本の文章 s0〜s7）に書いた手紙へ、AI が短いひと言を返す（デモ版）。
 // 手紙は users/{uid}.sampleLetters に保存されているものを読む（本文はリクエストからは受け取らない）。
 // ひと言は aiReplies/{uid}/items/{sampleId} に書く。画面に出すのは、ありがとうが返ってきてから（翌日）
-import { db, verify, json, takeQuota, okText, ask, FieldValue, CRISIS } from './_lib.js';
+import { db, verify, json, takeQuota, okText, ask, FieldValue, CRISIS, handle } from './_lib.js';
 import { SAMPLES } from '../src/shared.js';
 
 export const SYSTEM = `あなたは「砂漠に種を蒔く」というアプリの中で、手紙を受け取った「種」の側から、短いひと言を返します。
@@ -24,7 +24,7 @@ export const SCHEMA = {
   additionalProperties: false,
 };
 
-export async function POST(request) {
+export const POST = handle(async request => {
   const uid = await verify(request);
   if (!uid) return json({ error: 'unauthorized' }, 401);
   const { sampleId } = await request.json().catch(() => ({}));
@@ -50,7 +50,7 @@ export async function POST(request) {
   if (!okText(text, 120, 4)) { await ref.delete(); return json({ written: 0 }); }
   await ref.set({ text, createdAt: FieldValue.serverTimestamp() });
   return json({ written: 1 });
-}
+});
 
 // Claude の返事を待つあいだ、関数が打ち切られないように（秒）
 export const maxDuration = 60;

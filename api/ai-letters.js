@@ -2,7 +2,7 @@
 // 自分が蒔いたばかりの種に、AI が 1〜2 通の手紙を書いて届ける（デモ版：まだ利用者が少ないため）。
 // 手紙は seeds/{seedId}/letters/ai-1, ai-2 に、ふつうの手紙と同じ形（＋ ai: true）で書く。
 // 蒔いた人は、ほかの手紙と同じように読んで、ありがとうを返せる（花が咲く）
-import { db, verify, json, takeQuota, okText, ask, FieldValue, CRISIS } from './_lib.js';
+import { db, verify, json, takeQuota, okText, ask, FieldValue, CRISIS, handle } from './_lib.js';
 
 // 蒔いてからこの時間を過ぎた種には書かない（蒔いた直後に呼ばれる想定）
 const FRESH_MS = 10 * 60 * 1000;
@@ -34,7 +34,7 @@ export const SCHEMA = {
   additionalProperties: false,
 };
 
-export async function POST(request) {
+export const POST = handle(async request => {
   const uid = await verify(request);
   if (!uid) return json({ error: 'unauthorized' }, 401);
   const { seedId } = await request.json().catch(() => ({}));
@@ -75,7 +75,7 @@ export async function POST(request) {
   if (!(await seedRef.get()).exists) return json({ written: 0 });
   await batch.commit();
   return json({ written: letters.length });
-}
+});
 
 // Claude の返事を待つあいだ、関数が打ち切られないように（秒）
 export const maxDuration = 60;

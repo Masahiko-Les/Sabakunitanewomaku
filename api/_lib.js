@@ -20,9 +20,27 @@ function admin() {
   if (!getApps().length) {
     // Emulator（ローカル）：FIRESTORE_EMULATOR_HOST / FIREBASE_AUTH_EMULATOR_HOST があれば鍵なしでつながる
     if (env.FIRESTORE_EMULATOR_HOST) initializeApp({ projectId: env.FIREBASE_PROJECT_ID || 'demo-sabaku' });
-    else initializeApp({ credential: cert(JSON.parse(env.FIREBASE_SERVICE_ACCOUNT)) });
+    else {
+      const raw = env.FIREBASE_SERVICE_ACCOUNT;
+      if (!raw) throw new ConfigError('FIREBASE_SERVICE_ACCOUNT が設定されていません');
+      let sa;
+      try { sa = JSON.parse(raw); } catch (e) { throw new ConfigError('FIREBASE_SERVICE_ACCOUNT が JSON として読めません'); }
+      initializeApp({ credential: cert(sa) });
+    }
   }
 }
+
+// 設定のまちがい（環境変数がない など）。原因をログと返事に出す（値そのものは出さない）
+class ConfigError extends Error {}
+
+/** 関数の本体を包む：思わぬエラーでも、ログに原因を残して 500 を返す */
+export const handle = fn => async request => {
+  try { return await fn(request); }
+  catch (e) {
+    console.error('[api]', e instanceof ConfigError ? e.message : (e.stack || e.message));
+    return json({ error: 'server', reason: e instanceof ConfigError ? e.message : 'unexpected' }, 500);
+  }
+};
 export function db() { admin(); return getFirestore(); }
 
 /** Authorization: Bearer <ID トークン> を確かめて uid を返す。だめなら null */
@@ -65,6 +83,7 @@ export function okText(t, max = 300, lines = 10) {
  */
 export async function ask({ system, user, schema, mock }) {
   if (env.AI_MOCK === 'true') return mock();
+  if (!env.ANTHROPIC_API_KEY) throw new ConfigError('ANTHROPIC_API_KEY が設定されていません');
   const client = new Anthropic();
   try {
     const res = await client.beta.messages.create({
