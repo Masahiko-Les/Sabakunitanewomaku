@@ -928,8 +928,7 @@ function watchReceived(s){if(!FB||watchers.has(s.id))return;
 /* ---------- AI（デモ版）：まだ利用者が少ないので、AI が手紙とひと言を書く（VITE_USE_AI=true のとき。本体は api/） ---------- */
 // 自分の種：蒔いた直後に、AI が 1〜2 通の手紙を書く（ほかの手紙と同じく、ありがとうを返すと花が咲く）
 // 運営の種：手紙を書くと、AI がひと言を返す。見せるのは、ありがとうが返ってきてから（翌日）
-// ※ 文言は確認待ち
-const AI_FROM={letter:'AIからの手紙',reply:'AIからのひと言'};
+const AI_FROM={letter:'誰かからの手紙（AIによるデモ）',reply:'ひと言（AIによるデモ）'};
 const AI_REPLY={}; // 運営の種の id → AI のひと言
 const replyWatch=new Set();
 function watchReply(s){if(!AI||replyWatch.has(s.id))return;replyWatch.add(s.id);watchAiReply(s.id,t=>{if(t)AI_REPLY[s.id]=t;else delete AI_REPLY[s.id]})}

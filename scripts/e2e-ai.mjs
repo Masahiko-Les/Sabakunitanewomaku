@@ -46,7 +46,7 @@ check(await waitFor(() => page.evaluate(() => !!document.querySelector('#notice.
 await page.screenshot({ path: 'screenshots/ai-notice.png' });
 await page.click('#noticeGo'); await page.waitForTimeout(1200);
 const body = await page.textContent('#sheetBody');
-check(body.includes('AIからの手紙') && !body.includes('誰かからの手紙'), '自分の種のシートに「AIからの手紙」と出る');
+check(body.includes('誰かからの手紙（AIによるデモ）'), '自分の種のシートに「誰かからの手紙（AIによるデモ）」と出る');
 check(body.includes('ローカル確認用の手紙'), 'AI の手紙の本文が出る');
 await page.screenshot({ path: 'screenshots/ai-letter.png' });
 await page.locator('#sheetBody [data-thx]').first().click(); await page.waitForTimeout(800);
@@ -58,7 +58,7 @@ await page.evaluate(() => document.querySelector('.scrim')?.click()); await page
 await page.click('#btnMine'); await page.waitForTimeout(600);
 await page.click('[data-go="s3"]'); await page.waitForTimeout(1500);
 const b2 = await page.textContent('#sheetBody');
-check(b2.includes('AIからのひと言') && b2.includes('そっと届きました'), '運営の種のシートに「AIからのひと言」が出る');
+check(b2.includes('ひと言（AIによるデモ）') && b2.includes('そっと届きました'), '運営の種のシートに「ひと言（AIによるデモ）」が出る');
 await page.screenshot({ path: 'screenshots/ai-reply.png' });
 
 await browser.close();
