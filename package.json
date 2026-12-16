@@ -17,6 +17,6 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
     "firebase": "^11.10.0",
-    "firebase-admin": "^14.7.0"
+    "firebase-admin": "^13.10.0"
   }
 }
